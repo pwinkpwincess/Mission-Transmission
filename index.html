@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mission</title>
+
+   <style>
+    body {
+        margin: 0;
+        background: black;
+        font-family:monospace;
+    }
+   .screen {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        background: black;
+        color: yellow;
+        text-align: center;
+        margin: 0;
+        font-family: monospace;
+    }
+    #screen1 {
+        display: flex;
+           }
+    #screen2 {
+        color: yellow;
+    }   
+    #screen1 h1 { font-size: 2rem;margin: 0.2rem 0;}   
+    #screen1 h2 { font-size: 3rem; margin: 0.2rem 0; font-weight: 400;}   
+    
+    #screen2 h1 { font-size: 2.2rem; margin: 0.2rem 0;}
+      
+    @media (max-width: 600px) {
+        #screen1 h1 { font-size: 1.6rem; }
+        #screen1 h2 { font-size: 2.2rem; }
+        #screen2 h1 { font-size: 1.8rem; }
+        }
+
+        /* cinematic fx layers */
+        .fx-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* fx-stars will hold generated star elements so they appear scattered */
+        .fx-stars {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .fx-stars .star {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.98);
+            box-shadow: 0 0 6px rgba(255,255,255,0.6);
+            will-change: transform, opacity;
+            opacity: .9;
+        }
+
+        @keyframes drift {
+            from { transform: translate(0px, 0px); }
+            to { transform: translate(var(--dx, 0px), var(--dy, -120px)); }
+        }
+
+        @keyframes twinkle {
+            0% { opacity: .6; }
+            50% { opacity: 1; }
+            100% { opacity: .6; }
+        }
+
+        /* scanlines */
+        .fx-scanlines::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255,255,255,.06),
+                rgba(255,255,255,.06) 1px,
+                transparent 2px,
+                transparent 6px
+            );
+            opacity: .25;
+        }
+
+        /* quick glitch flash */
+        .fx-flash {
+            background: rgba(255,255,255,.85);
+            opacity: 0;
+        }
+
+        .holo-frame {
+            border: 1px solid rgba(102,242,255,.7);
+            border-radius: 14px;
+            padding: 28px 26px;
+            box-shadow: 0 0 18px rgba(102,242,255,.25);
+            backdrop-filter: blur(2px);
+            max-width: 780px;
+            width: min(92vw, 780px);
+        }
+
+        /* Rebel watermark (simple “A” style mark) */
+        .holo-frame::after {
+            content: "⊙";
+            position: absolute;
+            inset: auto 24px 18px auto;
+            opacity: .12;
+            font-size: 120px;
+            color: rgba(102,242,255,1);
+            transform: rotate(-10deg);
+        }
+
+        /* shake on decline */
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake { animation: shake 300ms ease; }
+
+        /* stamp */
+        .stamp {
+        display: inline-block;
+        margin-top: 18px;
+        padding: 8px 12px;
+        border: 2px solid rgba(255,80,80,.9);
+        color: rgba(255,80,80,.95);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        transform: rotate(-6deg);
+        opacity: .92;
+        }
+
+        /* action button style matching the Decrypt button */
+        .actionBtn {
+            padding:10px 18px;
+            font-size:1rem;
+            color: red;
+            background: black;
+            border: 1px solid red;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .actionBtn:hover { background: rgba(255,0,0,0.04); }
+
+   </style>
+</head>
+
+<body> 
+
+    <div id="fxStars" class="fx-layer fx-stars"></div>
+    <div id="fxScan" class="fx-layer fx-scanlines"></div>
+    <div id="fxFlash" class="fx-layer fx-flash"></div>
+
+    <!-- audio debug box removed -->
+
+    <!-- Audio elements: originals kept in data-orig-src; we'll restore local files on load -->
+    <audio id="openingTheme" data-orig-src="main.mp3.mp3">
+        <source src="main.mp3.mp3" type="audio/mpeg">
+    </audio>
+
+    <audio id="rebelTheme" data-orig-src="rebel.mp3.mp3">
+        <source src="rebel.mp3.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Unmute prompt for browsers that block autoplay -->
+    <div id="unmutePrompt" style="display:none; position:fixed; bottom:18px; right:18px; z-index:9999;">
+        <button onclick="unmuteAudio()" style="padding:8px 12px; background:red; color:#fff; border:none; border-radius:6px; cursor:pointer;">Enable Sound</button>
+    </div>
+
+    <!-- Visible enable-sound prompt for screen1 (click to enable audio) -->
+    <div id="enableSoundOverlay" style="position:fixed; left:0; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; pointer-events:auto; z-index:99999; background:rgba(0,0,0,0.75);">
+        <button id="enableSoundBtn" style="pointer-events:auto; padding:14px 20px; background:rgba(255,0,0,0.95); color:#fff; border:none; border-radius:10px; cursor:pointer; display:inline-block; font-size:1.1rem;">Click to enable sound</button>
+    </div>
+
+<div id="appContent">
+<div class="screen" id="screen1">
+<h1> A long time ago </h1>
+<h2> on a galaxy far far away...</h2>
+</div>
+
+<div class="screen" id="screen2" style="display:none;">
+<h1> --Transmission Intercepted-- </h1>
+</div>
+
+<div class="screen" id="screen3" style="display:none;">
+    <h1> THIS IS AN ENCRYPTED MESSAGE FROM THE REBEL ALLIANCE </h1>
+
+    </div>
+
+<div class="screen" id="screen4" style="display:none;">
+    <h1>Enter Pin to Decrypt Message</h1>
+
+    <input id="codeInput" type="password" placeholder="Enter PIN" maxlength="4" style="padding:10px 18px; font-size:1rem; color:red; border:1px solid red; border-radius:8px; text-align: center;">
+    
+    <br><br/>
+
+    <button onclick="checkCode()" style="padding:10px 18px; font-size:1rem; color:red; background:black; border:1px solid red; border-radius:8px; cursor:pointer;">Decrypt Message
+    </button>
+
+    <p id="error" style="color:red; display:none;">Incorrect PIN.</p>
+
+</div> <!-- /#appContent -->
+
+<script>
+    function fxon() {
+        document.getElementById('fxStars').style.opacity = '1';
+        document.getElementById('fxScan').style.opacity = '1';
+    }
+    function fxFlash() {
+        const flash = document.getElementById('fxFlash');
+        flash.style.opacity = '1';
+        setTimeout(() => { flash.style.opacity = '0'; }, 120);
+    }
+    // audio state
+    var currentAudioId = null;
+    var audioIds = ['openingTheme','rebelTheme'];
+    var firstInteractionHandled = false;
+
+
+    // Allow user to enable sound by any click/touch (no visible button required)
+    function handleFirstInteraction() {
+        if (firstInteractionHandled) return;
+        firstInteractionHandled = true;
+        if (currentAudioId) {
+            const a = document.getElementById(currentAudioId);
+            if (a && a.muted) {
+                a.muted = false;
+                a.play().catch(e => console.warn('Play after first interaction failed', e));
+            }
+        }
+        // Start opening theme on first user interaction
+        try { playMusic('openingTheme'); } catch (e) { console.warn('playMusic on first interaction failed', e); }
+        // hide the full-screen enable overlay if present
+        const overlay = document.getElementById('enableSoundOverlay');
+        if (overlay) overlay.style.display = 'none';
+        const prompt = document.getElementById('unmutePrompt');
+        if (prompt) prompt.style.display = 'none';
+        document.removeEventListener('click', handleFirstInteraction);
+        document.removeEventListener('touchstart', handleFirstInteraction);
+    }
+    document.addEventListener('click', handleFirstInteraction);
+    document.addEventListener('touchstart', handleFirstInteraction);
+
+    // Wire up visible button (shown on screen1) to enable sound as well
+    document.addEventListener('DOMContentLoaded', function() {
+        var btn = document.getElementById('enableSoundBtn');
+        var overlay = document.getElementById('enableSoundOverlay');
+        // Make overlay visible and require a click to enable sound (bypass autoplay restrictions)
+        if (overlay) {
+            overlay.style.display = 'flex';
+            overlay.style.background = 'rgba(0,0,0,0.75)';
+            overlay.style.pointerEvents = 'auto';
+        }
+        if (btn) {
+            btn.style.display = 'inline-block';
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                handleFirstInteraction();
+                if (overlay) overlay.style.display = 'none';
+            });
+        }
+        // Restore local audio sources from data-orig-src (if present)
+        document.querySelectorAll('audio').forEach(a => {
+            const orig = a.getAttribute('data-orig-src');
+            if (orig) {
+                const src = a.querySelector('source');
+                if (src) {
+                    src.src = orig;
+                    try { a.load(); } catch (e) { console.warn('audio load failed for', a.id, e); }
+                }
+            }
+        });
+        // enable cinematic background overlays from the start
+        try { fxon(); } catch (e) { console.warn('fxon failed', e); }
+
+        // Generate scattered stars (random positions + subtle motion/twinkle)
+        function generateStars() {
+            const fx = document.getElementById('fxStars');
+            if (!fx) return;
+            fx.innerHTML = '';
+            const layers = [
+                {count: 100, size: [1,2], speed: [10,18]},
+                {count: 60, size: [2,3], speed: [18,32]},
+                {count: 30, size: [3,4], speed: [32,60]}
+            ];
+
+            layers.forEach((layer, li) => {
+                for (let i=0;i<layer.count;i++) {
+                    const s = document.createElement('div');
+                    s.className = 'star';
+                    const left = Math.random()*100;
+                    const top = Math.random()*100;
+                    const size = Math.random()*(layer.size[1]-layer.size[0]) + layer.size[0];
+                    const dur = Math.random()*(layer.speed[1]-layer.speed[0]) + layer.speed[0];
+                    const tw = Math.random()*3 + 2;
+                    // random drift direction and distance
+                    const dx = (Math.random()*2 - 1) * (30 + Math.random()*120);
+                    const dy = - (30 + Math.random()*220);
+
+                    s.style.left = left + '%';
+                    s.style.top = top + '%';
+                    s.style.width = size + 'px';
+                    s.style.height = size + 'px';
+                    s.style.opacity = (0.6 + Math.random()*0.4).toFixed(2);
+                    s.style.setProperty('--dx', Math.round(dx) + 'px');
+                    s.style.setProperty('--dy', Math.round(dy) + 'px');
+                    s.style.animation = `drift ${dur}s linear ${Math.random()*-dur}s infinite, twinkle ${tw}s ease-in-out ${Math.random()*-tw}s infinite`;
+                    fx.appendChild(s);
+                }
+            });
+        }
+
+        generateStars();
+        window.addEventListener('resize', () => { setTimeout(generateStars, 120); });
+    });
+
+    // Sequence to show screens
+    setTimeout(function() {
+        // end screen1, show screen2 (keep openingTheme playing)
+        document.getElementById('screen1').style.display = 'none';
+        document.getElementById('screen2').style.display = 'flex';
+    }, 2000); // 2 seconds
+
+    setTimeout(function() {
+        // end screen2, start screen3 and switch to rebelTheme with a smooth crossfade
+        crossfade('openingTheme', 'rebelTheme', 1600);
+        document.getElementById('screen2').style.display = 'none';
+        document.getElementById('screen3').style.display = 'flex';
+    }, 3600); // 3.6 seconds
+
+    // Move to screen4 after a short delay
+    setTimeout(function() {
+        // screen3 -> screen4 (keep rebelTheme playing)
+        document.getElementById('screen3').style.display = 'none';
+        document.getElementById('screen4').style.display = 'flex';
+    }, 6300); // 6.3 seconds
+
+    function checkCode() {
+        var enteredCode = document.getElementById('codeInput').value;
+        var correctCode = "0504"; // Set your desired PIN here
+
+        if (enteredCode === correctCode) {
+            startDecryptSequence();
+            // Additional actions upon successful decryption can go here
+        } else {
+            document.getElementById("error").style.display = "block";
+        }
+    }
+
+    function startDecryptSequence() {
+        const container = document.getElementById("screen4");
+        container.innerHTML = `
+            <h1>Decrypting message...</h1>
+            <div style="width:300px;height:10px;border:1px solid red;margin-top:20px;">
+                <div id="bar" style="height:100%;width:0%;background:red;"></div>
+            </div>
+        `;
+
+        let width = 0;
+        const interval = setInterval(() => {
+            width += 2;
+            const bar = document.getElementById("bar");
+            if (bar) bar.style.width = width + "%";
+
+            if (width >= 100) {
+                clearInterval(interval);
+                setTimeout(showFinalMessage, 500);
+            }
+        }, 40);
+
+        fxFlash();
+        fxon();
+    }
+
+    function showFinalMessage() {
+        document.getElementById("screen4").innerHTML = `<div id="typeContainer" style="max-width:700px;"></div>`;
+
+        const message = `
+        <h2 style="font-size:2.5rem;">INCOMING TRANSMISSION...</h2>
+
+        <p style="margin-top:30px; font-size:1.6rem; line-height:1.8; max-width:700px; margin-left:auto; margin-right:auto;">        
+        Captain Aldrich II,
+        <br><br>
+        You have been selected for a long-term operation<br>
+        spanning the duration of your life.
+        <br><br>
+        
+        <strong>Primary Objectives:</strong>
+        <br>
+        - Adherance to a strict schedule of bar hopping.
+        <br>
+        - Attend all assigned rave and festival operations.
+        <br>
+        - Exchange intelligence via Tiktok transmissions.
+        <br>
+        - Order takeout at least twice a week.
+        <br> 
+        - Partake in injesting questionable substances as directed.
+        <br> 
+        - Survive chaotic decisons essential to the mission.
+        <br>
+        - Mainain a constant supply of homemade salsa.
+        <br><br>
+            
+        It is of upmost importance to remain beside Captain Rosa Aldrich throughout future missions.
+        <br><br>
+        Loyalty to your partner is paramount.
+        <br><br>
+         Failure is not an option.
+        <br><br>
+        This transmission will remain open indefinitely.
+        <br><br>
+        Rebel Command
+        <br>
+        Captain Rosa Aldrich
+        </p>
+        `;
+
+        typeWriter(message, 0);
+    }
+function typeWriter(text, i = 0) {
+  const container = document.getElementById("typeContainer");
+
+  if (i < text.length) {
+    // If we're at the start of an HTML tag, insert the whole tag instantly
+    if (text[i] === "<") {
+      const tagEnd = text.indexOf(">", i);
+      container.insertAdjacentHTML("beforeend", text.slice(i, tagEnd + 1));
+      i = tagEnd + 1;
+    } else {
+      container.insertAdjacentHTML("beforeend", text[i]);
+      i++;
+    }
+
+    setTimeout(() => typeWriter(text, i), 60);
+  } else {
+    showChoices();
+  }
+}
+
+    // Audio helpers that attempt playback and provide a fallback if autoplay is blocked
+    function playMusic(id) {
+        console.log('playMusic called for', id);
+        // pause and reset every audio element except the one we want
+        const all = document.querySelectorAll('audio');
+        all.forEach(a => {
+            if (a.id && a.id !== id) {
+                try { a.pause(); a.currentTime = 0; a.muted = false; } catch (e) { console.warn(e); }
+            }
+        });
+
+        const audio = document.getElementById(id);
+        if (!audio) { console.warn('No audio element with id', id); return; }
+        currentAudioId = id;
+        audio.currentTime = 0;
+        audio.loop = true;
+        audio.muted = false;
+        // Try to play; if blocked, start muted and show prompt
+        audio.play().then(() => {
+            console.log('playing', id);
+            updateAudioStatus(id + ' playing');
+            const prompt = document.getElementById('unmutePrompt');
+            if (prompt) prompt.style.display = 'none';
+        }).catch(err => {
+            console.warn('Autoplay blocked for', id, err);
+            audio.muted = true;
+            audio.play().then(() => {
+                console.log('playing muted', id);
+                updateAudioStatus(id + ' playing (muted)');
+                const prompt = document.getElementById('unmutePrompt');
+                if (prompt) prompt.style.display = 'block';
+            }).catch(e => console.warn('Muted playback failed for', id, e));
+        });
+    }
+
+    function pauseMusic(id) {
+        console.log('pauseMusic called for', id);
+        const audio = document.getElementById(id);
+        if (!audio) return;
+        try { audio.pause(); audio.currentTime = 0; } catch (e) { console.warn(e); }
+        if (currentAudioId === id) currentAudioId = null;
+    }
+
+    // Crossfade from one audio track to another over `duration` ms.
+    function crossfade(fromId, toId, duration = 1500) {
+        const from = document.getElementById(fromId);
+        const to = document.getElementById(toId);
+        const stepMs = 50;
+        const steps = Math.max(1, Math.floor(duration / stepMs));
+        let step = 0;
+
+        // Ensure target is ready to play
+        if (!to) { if (from) { pauseMusic(fromId); } return; }
+        to.currentTime = 0;
+        to.loop = true;
+        to.volume = 0;
+        to.muted = false;
+
+        const startTo = () => {
+            to.play().then(() => {
+                updateAudioStatus(toId + ' playing (crossfading)');
+                const iv = setInterval(() => {
+                    step++;
+                    const t = step / steps;
+                    if (from) from.volume = Math.max(0, 1 - t);
+                    to.volume = Math.min(1, t);
+                    if (step >= steps) {
+                        clearInterval(iv);
+                        if (from) { try { from.pause(); from.currentTime = 0; from.volume = 1; } catch (e) {} }
+                        to.volume = 1;
+                        currentAudioId = toId;
+                    }
+                }, stepMs);
+            }).catch(err => {
+                console.warn('Crossfade: play blocked for', toId, err);
+                // attempt muted play then ramp volume on first interaction
+                to.muted = true;
+                to.play().catch(e => console.warn('Crossfade: muted play failed', e));
+                updateAudioStatus(toId + ' playing (muted)');
+                // still fade volumes locally so user can unmute later
+                const iv2 = setInterval(() => {
+                    step++;
+                    const t = step / steps;
+                    if (from) from.volume = Math.max(0, 1 - t);
+                    // keep 'to' muted until user interaction
+                    if (step >= steps) {
+                        clearInterval(iv2);
+                        if (from) { try { from.pause(); from.currentTime = 0; from.volume = 1; } catch (e) {} }
+                        currentAudioId = toId;
+                    }
+                }, stepMs);
+            });
+        };
+
+        // If there's no 'from', just fade in the target
+        if (!from) {
+            startTo();
+            return;
+        }
+
+        // Start crossfade
+        startTo();
+    }
+
+    function updateAudioStatus(text) {
+        const s = document.getElementById('audioStatus');
+        if (s) s.textContent = text;
+        console.log('AudioStatus:', text);
+    }
+
+    // Attach listeners to show errors/playing state
+    document.querySelectorAll('audio').forEach(a => {
+        a.addEventListener('error', (e) => {
+            const msg = 'error on ' + (a.id || 'unknown') + ' code=' + (a.error && a.error.code);
+            console.warn(msg, e);
+            updateAudioStatus(msg);
+        });
+        a.addEventListener('playing', () => updateAudioStatus((a.id || 'audio') + ' playing'));
+        a.addEventListener('pause', () => updateAudioStatus((a.id || 'audio') + ' paused'));
+        a.addEventListener('stalled', () => updateAudioStatus((a.id || 'audio') + ' stalled'));
+    });
+
+    function unmuteAudio() {
+        audioIds.forEach(id => {
+            const a = document.getElementById(id);
+            if (a) {
+                a.muted = false;
+                a.play().catch(err => console.warn('Play after unmute failed for', id, err));
+            }
+        });
+        const prompt = document.getElementById('unmutePrompt');
+        if (prompt) prompt.style.display = 'none';
+    }
+
+    function showChoices() {
+        const container = document.getElementById("typeContainer");
+        container.innerHTML += `\n                    <br><br>\n                    <button onclick="acceptMission()" class="actionBtn">Accept Mission</button>\n                    <button onclick="declineMission()" class="actionBtn">Decline Mission</button>\n                `;
+    }
+
+    function declineMission() {
+        alert("Decline option unavailable. Mission already assigned.");
+    }
+
+        function acceptMission() {
+                // crossfade back to opening theme then update the UI content (preserve audio elements)
+                crossfade('rebelTheme', 'openingTheme', 1600);
+                var container = document.getElementById('appContent');
+                if (container) {
+                        container.innerHTML = `
+                        <div class="screen" style="display:flex; color:cyan;">
+                            <div class="holo-frame" style="position:relative;">
+                                <h1>MISSION ACCEPTED.</h1>
+                                <h2>A package will be delivered to you shortly.</h2>
+
+                                <div class="stamp">PACKAGE INBOUND</div>
+
+                                <div style="margin-top:26px;">
+                                    <button class="actionBtn" onclick="openPersonalNote()">Classified Documents Enclosed</button>
+                                </div>
+
+                                <p style="margin-top:30px; opacity:.85;">— Rebel Command</p>
+                            </div>
+                        </div>`;
+                } else {
+                        document.body.innerHTML = `
+                        <div class="screen" style="display:flex; color:cyan;">
+                            <div class="holo-frame" style="position:relative;">
+                                <h1>MISSION ACCEPTED.</h1>
+                                <h2>A package will be delivered to you shortly.
+                                    Please open the Classified Documents Enclosed Below.</h2>
+
+                                <div class="stamp">PACKAGE INBOUND</div>
+
+                                <div style="margin-top:26px;">
+                                    <button class="actionBtn" onclick="openPersonalNote()">Classified Documents Enclosed</button>
+                                </div>
+
+                                <p style="margin-top:30px; opacity:.85;">— Rebel Command</p>
+                            </div>
+                        </div>
+                        `;
+                }
+        }
+
+        // Show a small personal note modal inside the appContent so audio stays intact
+        function openPersonalNote() {
+                var container = document.getElementById('appContent');
+                if (!container) return;
+                                const noteHtml = `
+                                                    <div class="screen" style="display:flex; color:red;">
+                                                                        <div class="holo-frame" style="position:relative; border:1px solid rgba(255,80,80,.9); box-shadow:0 0 18px rgba(255,80,80,.25);">
+                                                                                <div style="margin-top:18px; text-align:left;">
+                                                                                    <p>Nick,</p>
+
+                                                                                    <p>
+                                                                                        There will never be enough words to express how grateful I am to have met you. You have a beautiful heart and your mind is beyond incredible. You make me feel seen, appreciated, safe, and loved.
+                                                                                    </p>
+
+                                                                                    <p>
+                                                                                        Whether we rant about the evil capitalist system, dance until 4AM at a club, headbang at a rave until our necks hurt, order food delivery three times in one day, or discuss math at the bars,...you simply just get me.
+                                                                                    </p>
+
+                                                                                    <p>
+                                                                                        One of the best decisions I ever made was marrying you. We make each other better and it has been a joy to see you bloom and grow into the incredible human you are. I don't know where life will take us, but I am convinced that no matter what, I will find you in every lifetime, universe, galaxy, or alternative timeline. I love you.
+                                                                                    </p>
+
+                                                                                    <p>
+                                                                                        I know by now you know what the "package" that was sent to you is. So (although we're already married), I have a very important question to ask.
+                                                                                    </p>
+
+                                                                                    <p>
+                                                                                        &nbsp;&nbsp;Nicholas Frederick Aldrich II, will you continue to be my partner in crime for the rest of our lives?
+                                                                                    </p>
+
+                                                                                    <p>&nbsp;<br>Love,<br><br>Rosa</p>
+                                                                                </div>
+
+                                                                                <div style="margin-top:22px;"><button class="actionBtn" onclick="closePersonalNote()">Close</button></div>
+                                                                        </div>
+                                                                </div>`;
+                // replace app content with the note (you could also overlay instead)
+                        container.innerHTML = noteHtml;
+
+                        // Stop other music so only lastSong plays
+                        try {
+                            pauseMusic('openingTheme');
+                            pauseMusic('rebelTheme');
+                        } catch (e) { console.warn('pause other music failed', e); }
+                        // Play last song starting at 1:37 (97s)
+                        try { playLastSongFrom(97, 2000); } catch(e) { console.warn('playLastSongFrom failed', e); }
+            }
+
+        function closePersonalNote() {
+                // After closing, show the Mission Accepted confirmation (preserve audio)
+                var container = document.getElementById('appContent');
+                if (!container) return;
+                container.innerHTML = `
+                        <div class="screen" style="display:flex; color:cyan;">
+                            <div class="holo-frame" style="position:relative;">
+                                <h1>MISSION ACCEPTED.</h1>
+                                <h2>A package will be delivered to you shortly.</h2>
+                                <div class="stamp">PACKAGE INBOUND</div>
+                                <p style="margin-top:30px; opacity:.85;">— Rebel Command</p>
+                            </div>
+                        </div>`;
+        }
+
+        // Play lastSong from a given start second; creates the element if missing
+        function playLastSongFrom(startSec, fadeMs = 2000) {
+            var id = 'lastSong';
+            var audio = document.getElementById(id);
+            if (!audio) {
+                audio = document.createElement('audio');
+                audio.id = id;
+                var src = document.createElement('source');
+                src.src = 'lastsong.mp3.mp3';
+                src.type = 'audio/mpeg';
+                audio.appendChild(src);
+                document.body.appendChild(audio);
+            }
+            // attempt to set currentTime, then play with a fade-in
+            try { audio.currentTime = Math.max(0, startSec); } catch (e) { console.warn('set currentTime failed', e); }
+            audio.loop = false;
+            audio.muted = false;
+            // start muted/zero volume then ramp up
+            audio.volume = 0;
+            const targetVol = 1.0;
+            const stepMs = 50;
+            const steps = Math.max(1, Math.floor(fadeMs / stepMs));
+            let step = 0;
+
+            audio.play().then(() => {
+                console.log('lastSong playing from', startSec);
+                // fade in
+                const iv = setInterval(() => {
+                    step++;
+                    const t = step / steps;
+                    audio.volume = Math.min(targetVol, t * targetVol);
+                    if (step >= steps) {
+                        clearInterval(iv);
+                        audio.volume = targetVol;
+                    }
+                }, stepMs);
+            }).catch(err => {
+                console.warn('lastSong play blocked or failed', err);
+                // keep it available for unmute/interaction
+            });
+        }
+</script>
+
+</body>
+</html>
